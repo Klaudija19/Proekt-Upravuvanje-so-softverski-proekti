@@ -1,5 +1,4 @@
-import React, { useState, useEffect } from "react";
-import Card from "./Card.jsx";
+import React, { useEffect, useState } from "react";
 
 export default function Board({ difficulty, onRestart }) {
   const [cards, setCards] = useState([]);
@@ -8,197 +7,186 @@ export default function Board({ difficulty, onRestart }) {
   const [attempts, setAttempts] = useState(0);
   const [time, setTime] = useState(0);
   const [gameOver, setGameOver] = useState(false);
-  const [windowWidth, setWindowWidth] = useState(window.innerWidth);
 
-  // 👉 пресметка на поени (време, обиди, тежина)
-  const calculateScore = () => {
-    const pairs = getCardCount() / 2;
-    const multiplier =
-      difficulty === "hard" ? 2 : difficulty === "medium" ? 1.5 : 1;
-    const base = 1000 * multiplier;
-    const timePenalty = time * 4 * multiplier;
-    const attemptsOverIdeal = Math.max(0, attempts - pairs);
-    const attemptsPenalty = attemptsOverIdeal * 12 * multiplier;
-    const raw = base - timePenalty - attemptsPenalty;
-    return Math.max(0, Math.round(raw));
-  };
+  // 📌 сите карти
+  const allImages = [
+    "/src/assets/cards/face1.png",
+    "/src/assets/cards/face2.png",
+    "/src/assets/cards/face3.png",
+    "/src/assets/cards/face4.png",
+    "/src/assets/cards/face5.png",
+    "/src/assets/cards/face6.png",
+    "/src/assets/cards/face7.png",
+    "/src/assets/cards/face8.png",
+  ];
 
-  // 👉 броеви на карти според тежина
+  // 📌 број карти според тежина
   const getCardCount = () => {
-    switch (difficulty) {
-      case "easy":
-        return 4;
-      case "medium":
-        return 8;
-      case "hard":
-        return 12;
-      default:
-        return 4;
-    }
+    if (difficulty === "easy") return 4;
+    if (difficulty === "medium") return 8;
+    if (difficulty === "hard") return 12;
+    return 4;
   };
 
-  // 👉 вчитување на слики и креирање на парови
+  // 📌 иницијализација на карти
   useEffect(() => {
-    const total = getCardCount();
+    const totalCards = getCardCount();
+    const selected = allImages.slice(0, totalCards / 2);
 
-    // автоматски ги вчитува сите .png слики од assets/cards
-    const images = import.meta.glob("./assets/cards/*.png", { eager: true });
-    const paths = Object.values(images).map((img) => img.default);
-    const selected = paths.slice(0, total / 2);
+    const doubled = [...selected, ...selected]
+      .map((img, index) => ({ id: index, img }))
+      .sort(() => Math.random() - 0.5);
 
-    const temp = [];
-    selected.forEach((path, i) => {
-      temp.push({ id: i + "a", img: path, value: i });
-      temp.push({ id: i + "b", img: path, value: i });
-    });
-
-    const shuffled = temp.sort(() => Math.random() - 0.5);
-    setCards(shuffled);
+    setCards(doubled);
+    setFlipped([]);
+    setMatched([]);
+    setAttempts(0);
+    setTime(0);
+    setGameOver(false);
   }, [difficulty]);
 
-  // 👉 тајмер
+  // ⏱ тајмер
   useEffect(() => {
-    let timer;
-    if (!gameOver) timer = setInterval(() => setTime((t) => t + 1), 1000);
-    return () => clearInterval(timer);
+    if (gameOver) return;
+    const interval = setInterval(() => {
+      setTime((t) => t + 1);
+    }, 1000);
+    return () => clearInterval(interval);
   }, [gameOver]);
 
-  // 👉 window resize handler
-  useEffect(() => {
-    const handleResize = () => {
-      setWindowWidth(window.innerWidth);
-    };
-
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
-
-  // 👉 проверка на парови
+  // 🎯 проверка на пар
   useEffect(() => {
     if (flipped.length === 2) {
       const [first, second] = flipped;
-      if (cards[first].value === cards[second].value) {
-        setMatched([...matched, cards[first].value]);
+      if (cards[first].img === cards[second].img) {
+        setMatched((prev) => [...prev, cards[first].img]);
       }
-      setTimeout(() => setFlipped([]), 800);
       setAttempts((a) => a + 1);
+      setTimeout(() => setFlipped([]), 800);
     }
   }, [flipped]);
 
-  // 👉 проверка дали играта е готова
+  // 🏁 крај на игра
   useEffect(() => {
-    if (matched.length === getCardCount() / 2) setGameOver(true);
+    if (matched.length === cards.length / 2 && cards.length > 0) {
+      setGameOver(true);
+    }
   }, [matched]);
 
-  // 👉 кликање карти
+  // 💾 снимање во backend
+  useEffect(() => {
+    if (!gameOver) return;
+
+    const user = JSON.parse(localStorage.getItem("user"));
+    if (!user) return;
+
+    fetch("http://localhost/face-match-backend/saveGame.php", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        user_id: user.id,
+        level: difficulty,
+        time: time,
+        attempts: attempts,
+        score: Math.max(0, 1000 - time * 5 - attempts * 10),
+      }),
+    });
+  }, [gameOver]);
+
+  // 👉 клик на карта
   const handleFlip = (index) => {
-    // ignore if already two flipped, same index clicked, or card already matched
     if (
-      flipped.length >= 2 ||
+      flipped.length === 2 ||
       flipped.includes(index) ||
-      matched.includes(cards[index]?.value)
+      matched.includes(cards[index].img)
     ) {
       return;
     }
     setFlipped([...flipped, index]);
   };
 
-  // 👉 број колони и големина според тежина
-  const getLayout = () => {
-    const isMobile = windowWidth <= 768;
-    const isSmallMobile = windowWidth <= 480;
-    
-    if (isSmallMobile) {
-      // Very small screens - smaller cards and adjusted layout
-      switch (difficulty) {
-        case "easy":
-          return { columns: "repeat(2, 1fr)", size: 70, gap: "8px" };
-        case "medium":
-          return { columns: "repeat(4, 1fr)", size: 65, gap: "6px" };
-        case "hard":
-          return { columns: "repeat(4, 1fr)", size: 60, gap: "5px" };
-        default:
-          return { columns: "repeat(2, 1fr)", size: 70, gap: "8px" };
-      }
-    } else if (isMobile) {
-      // Mobile screens - responsive sizing
-      switch (difficulty) {
-        case "easy":
-          return { columns: "repeat(2, 1fr)", size: 90, gap: "12px" };
-        case "medium":
-          return { columns: "repeat(4, 1fr)", size: 80, gap: "10px" };
-        case "hard":
-          return { columns: "repeat(4, 1fr)", size: 75, gap: "8px" };
-        default:
-          return { columns: "repeat(2, 1fr)", size: 90, gap: "12px" };
-      }
-    } else {
-      // Desktop screens - original sizing
-      switch (difficulty) {
-        case "easy":
-          return { columns: "repeat(2, 150px)", size: 140, gap: "18px" };
-        case "medium":
-          return { columns: "repeat(4, 120px)", size: 110, gap: "15px" };
-        case "hard":
-          return { columns: "repeat(4, 100px)", size: 100, gap: "12px" };
-        default:
-          return { columns: "repeat(2, 150px)", size: 140, gap: "18px" };
-      }
-    }
-  };
-
-  // 👉 ако е завршена играта
+  // 🏆 WIN SCREEN
   if (gameOver) {
     return (
-      <div className="d-flex flex-column justify-content-center align-items-center vh-100 bg-light text-center">
-        <h2 className="mb-3 text-success">🎉 You Win!</h2>
-        <p className="mb-3 text-muted">Great memory skills!</p>
-        <p className="mb-4">
-          <span className="badge bg-primary me-2">Time: {time}s</span>
-          <span className="badge bg-secondary">Attempts: {attempts}</span>
-        </p>
-        <p className="mb-4">
-          <span className="badge bg-success">Score: {calculateScore()}</span>
-        </p>
-        <button className="btn btn-primary" onClick={onRestart}>
-          Back to Menu
-        </button>
+      <div style={container}>
+        <h2>🎉 YOU WIN!</h2>
+        <p>⏱ Time: {time}s</p>
+        <p>🎯 Attempts: {attempts}</p>
+        <button onClick={onRestart}>⬅ Back</button>
       </div>
     );
   }
 
-  // 👉 ако сè уште се игра
+  // 🎮 GAME SCREEN
   return (
-    <div className="d-flex flex-column justify-content-center align-items-center vh-100 bg-light">
-      <h2 className="mb-3 text-capitalize">{difficulty} mode</h2>
-      <p className="text-secondary mb-3">
-        Time: {time}s | Attempts: {attempts}
-      </p>
+    <div style={container}>
+      <h2>{difficulty.toUpperCase()} MODE</h2>
+      <p>⏱ {time}s | 🎯 Attempts: {attempts}</p>
 
       <div
-        className="d-grid"
         style={{
-          gridTemplateColumns: getLayout().columns,
-          gap: getLayout().gap,
-          maxWidth: "100%",
-          padding: "0 16px",
-          justifyContent: "center",
+          display: "grid",
+          gridTemplateColumns:
+            difficulty === "easy"
+              ? "repeat(2, 110px)"
+              : "repeat(4, 110px)",
+          gap: "15px",
+          marginTop: "20px",
         }}
       >
-        {cards.map((card, index) => (
-          <Card
-            key={card.id}
-            img={card.img}
-            flipped={flipped.includes(index) || matched.includes(card.value)}
-            onClick={() => handleFlip(index)}
-            size={getLayout().size}
-          />
-        ))}
+        {cards.map((card, index) => {
+          const isVisible =
+            flipped.includes(index) || matched.includes(card.img);
+
+          return (
+            <div
+              key={index}
+              onClick={() => handleFlip(index)}
+              style={{
+                width: "110px",
+                height: "110px",
+                background: "#dee2e6",
+                borderRadius: "12px",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                cursor: "pointer",
+              }}
+            >
+              {isVisible ? (
+                <img
+                  src={card.img}
+                  alt="card"
+                  style={{ width: "90px", height: "90px" }}
+                />
+              ) : (
+                <span style={{ fontSize: "32px" }}>❓</span>
+              )}
+            </div>
+          );
+        })}
       </div>
 
-      <button className="btn btn-outline-secondary mt-4" onClick={onRestart}>
-        Back to Menu
+      {/* ⬅ BACK */}
+      <button style={{ marginTop: "30px" }} onClick={onRestart}>
+        ⬅ Back
       </button>
     </div>
   );
 }
+
+// 🎨 центриран layout
+const container = {
+  minHeight: "100vh",
+  display: "flex",
+  flexDirection: "column",
+  justifyContent: "center",
+  alignItems: "center",
+  background: "#f8f9fa",
+  textAlign: "center",
+};
+
+
+
+
+

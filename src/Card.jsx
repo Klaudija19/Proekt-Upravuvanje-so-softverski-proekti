@@ -1,16 +1,28 @@
-import React from "react";
-
 export default function Card({ img, flipped, onClick, size = 100 }) {
   return (
-    <div className="flip-card" style={{ width: `${size}px`, height: `${size}px` }} onClick={onClick}>
-      <div className={`flip-card-inner ${flipped ? "flipped" : ""}`}>
-        <div className="flip-card-front">
-          <span style={{ fontSize: size > 90 ? "2rem" : "1.5rem", color: "#555" }}>?</span>
-        </div>
-        <div className="flip-card-back">
-          <img src={img} alt="card" style={{ width: "90%", height: "90%", objectFit: "contain" }} />
-        </div>
-      </div>
+    <div
+      onClick={onClick}
+      style={{
+        width: size,
+        height: size,
+        borderRadius: "10px",
+        backgroundColor: "#ffffff",
+        border: "2px solid #333",
+        display: "flex",
+        justifyContent: "center",
+        alignItems: "center",
+        cursor: "pointer",
+      }}
+    >
+      {flipped ? (
+        <img
+          src={img}
+          alt="card"
+          style={{ width: "90%", height: "90%", objectFit: "contain" }}
+        />
+      ) : (
+        <span style={{ fontSize: "32px" }}>❓</span>
+      )}
     </div>
   );
 }

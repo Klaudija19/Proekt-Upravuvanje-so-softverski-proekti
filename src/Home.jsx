@@ -1,32 +1,65 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import "bootstrap/dist/css/bootstrap.min.css";
 
 export default function Home() {
+  const [user, setUser] = useState(null);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    const loggedUser = JSON.parse(localStorage.getItem("user"));
+    setUser(loggedUser);
+  }, []);
+
+  const logout = () => {
+    localStorage.removeItem("user");
+    setUser(null);
+  };
 
   return (
     <div className="d-flex flex-column justify-content-center align-items-center vh-100 bg-light text-center">
-      <h1 className="mb-4">🎯 Welcome to Face Matching Game</h1>
-      <p className="text-secondary mb-5">
-        Train your memory and have fun!
-      </p>
 
-      <div className="d-flex flex-column gap-3">
-        <button
-          className="btn btn-primary btn-lg"
-          onClick={() => navigate("/game")}
-        >
-          ▶️ Start Game
-        </button>
+      <h1 className="mb-4">🧠 Memory Game</h1>
 
-        <button
-          className="btn btn-outline-secondary btn-lg"
-          onClick={() => navigate("/calendar")}
-        >
-          🗓️ View Calendar
-        </button>
-      </div>
+      {!user ? (
+        <>
+          <button
+            className="btn btn-primary mb-3"
+            onClick={() => navigate("/register")}
+          >
+            Register
+          </button>
+
+          <button
+            className="btn btn-outline-primary"
+            onClick={() => navigate("/login")}
+          >
+            Login
+          </button>
+        </>
+      ) : (
+        <>
+          <p className="mb-2">
+            Logged in as <strong>{user.username}</strong>
+          </p>
+
+          <button
+            className="btn btn-success mb-3"
+            onClick={() => navigate("/game")}
+          >
+            Start Game
+          </button>
+
+          <button
+            className="btn btn-outline-danger"
+            onClick={logout}
+          >
+            Logout
+          </button>
+        </>
+      )}
     </div>
   );
 }
+
+
+
